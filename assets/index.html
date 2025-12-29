@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Open Justice Analytics Demo</title>
+    
+    <!-- Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+    
+    <!-- Dependencies -->
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="/js/chart-component.js" defer></script>
+    <script src="https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+    <style>
+        :root {
+            --primary-blue: #004b8d;
+            --secondary-teal: #00a9ce;
+            --accent-gold: #fdb813;
+            --bg-light: #f4f4f9;
+            --text-dark: #2d3748;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'Open Sans', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-light);
+            color: var(--text-dark);
+            line-height: 1.6;
+        }
+
+        h1, h2, h3 {
+            font-family: 'Montserrat', sans-serif;
+            color: var(--primary-blue);
+            margin-top: 0;
+        }
+
+        header {
+            background: white;
+            padding: 2rem 1rem;
+            border-bottom: 4px solid var(--accent-gold);
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+        }
+
+        header p {
+            color: #666;
+            font-size: 0.95rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .controls {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            padding: 1.25rem;
+            background: var(--card-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            justify-content: center;
+            align-items: center;
+        }
+
+        button {
+            padding: 0.6rem 1.2rem;
+            cursor: pointer;
+            border: 2px solid transparent;
+            background: var(--primary-blue);
+            color: white;
+            border-radius: 6px;
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            background: #003666;
+            transform: translateY(-1px);
+        }
+
+        button.secondary {
+            background: white;
+            border-color: var(--secondary-teal);
+            color: var(--secondary-teal);
+        }
+
+        button.secondary:hover {
+            background: var(--secondary-teal);
+            color: white;
+        }
+        
+        button.action {
+            background: var(--accent-gold);
+            color: #222;
+        }
+        button.action:hover {
+            background: #e5a700;
+        }
+
+        .chart-card {
+            background-color: var(--card-bg);
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            position: relative;
+        }
+
+        .chart-container {
+            height: 500px;
+            width: 100%;
+        }
+        
+        /* Drilldown Back Button */
+        .back-btn-container {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            z-index: 10;
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 768px) {
+            header {
+                padding: 1.5rem 1rem;
+            }
+            header h1 {
+                font-size: 1.5rem;
+            }
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            button {
+                width: 100%;
+                text-align: center;
+            }
+            .chart-container {
+                height: 400px;
+            }
+            .chart-card {
+                padding: 1rem;
+            }
+        }
+
+        /* HTMX Loading Indicator (Local to Chart Card) */
+        #chart-spinner {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.4);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            border-radius: 12px;
+        }
+        #chart-spinner.htmx-request {
+            display: flex;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: var(--accent-gold);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>OK Policy & OJO Analytics Demo</h1>
+        <p>Interactive data visualization demonstrating high-performance plotting (50k+ points) and robust drilldown capabilities.</p>
+    </header>
+
+    <div class="container" 
+         x-data="chartComponent" 
+         x-init="init()" 
+         @chart-data-loaded.window="handleDataLoad($event.detail)">
+
+        <div class="controls">
+            <!-- Time Series A -->
+            <button hx-get="/api/chart-data" 
+                    hx-trigger="click" 
+                    hx-swap="none" 
+                    hx-indicator="#chart-spinner"
+                    hx-on::after-request="window.dispatchEvent(new CustomEvent('chart-data-loaded', { detail: { rawData: event.detail.xhr.response, type: 'line', view: 'default' } }))">
+                Load Trend Data (Uniform)
+            </button>
+            
+            <!-- Time Series B -->
+            <button hx-get="/api/chart-data/variant-b" 
+                    hx-trigger="click" 
+                    hx-swap="none" 
+                    hx-indicator="#chart-spinner"
+                    hx-on::after-request="window.dispatchEvent(new CustomEvent('chart-data-loaded', { detail: { rawData: event.detail.xhr.response, type: 'line', view: 'default' } }))">
+                Load Seasonal Data (Sine)
+            </button>
+
+             <!-- Scatter Plot -->
+             <button hx-get="/api/chart-data/scatter" 
+                hx-trigger="click" 
+                hx-swap="none" 
+                hx-indicator="#chart-spinner"
+                hx-on::after-request="window.dispatchEvent(new CustomEvent('chart-data-loaded', { detail: { rawData: event.detail.xhr.response, type: 'scatter', view: 'default' } }))">
+                Load Correlation Analysis
+            </button>
+            
+            <!-- Demographics (Stacked Bar) -->
+            <button hx-get="/api/chart-data/demographics" 
+                hx-trigger="click" 
+                hx-swap="none" 
+                hx-indicator="#chart-spinner"
+                hx-on::after-request="window.dispatchEvent(new CustomEvent('chart-data-loaded', { detail: { rawData: event.detail.xhr.response, type: 'demographics', view: 'default' } }))">
+                Demographics (Stacked)
+            </button>
+
+            <!-- Bookings vs Releases (Multi-Line) -->
+            <button hx-get="/api/chart-data/bookings-releases" 
+                hx-trigger="click" 
+                hx-swap="none" 
+                hx-indicator="#chart-spinner"
+                hx-on::after-request="window.dispatchEvent(new CustomEvent('chart-data-loaded', { detail: { rawData: event.detail.xhr.response, type: 'multi-line', view: 'default' } }))">
+                Bookings vs Releases
+            </button>
+            
+            <!-- Drilldown Entry Point -->
+            <button class="action"
+                    data-action="load-summary"
+                    hx-get="/api/chart-data/summary" 
+                    hx-trigger="click" 
+                    hx-swap="none" 
+                    hx-indicator="#chart-spinner"
+                    hx-on::after-request="window.dispatchEvent(new CustomEvent('chart-data-loaded', { detail: { rawData: event.detail.xhr.response, type: 'bar', view: 'summary' } }))">
+                Drilldown Demo (Categories)
+            </button>
+
+            <!-- Toggle Log Scale -->
+            <button class="secondary" @click="toggleLogScale()" x-text="isLogScale ? 'Scale: Linear' : 'Scale: Log'"></button>
+        </div>
+
+        <div class="chart-card">
+            <!-- Back Button for Drilldown -->
+            <div class="back-btn-container" x-show="currentView === 'detail'" x-transition>
+                <button @click="resetToSummary()" class="secondary">
+                    &larr; Back to Summary
+                </button>
+            </div>
+            
+            <div class="chart-container" x-ref="chart"></div>
+
+            <!-- Loading Overlay (Local) -->
+            <div id="chart-spinner" class="htmx-indicator">
+                <div class="spinner"></div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
